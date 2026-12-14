@@ -1,11 +1,12 @@
 export const MODULE_ID = "pf2e-npc-forge";
-export const API_VERSION = "1.5.0-dev.4";
+export const API_VERSION = "1.5.0";
 export const SCHEMA_VERSION = 13;
 export const CAPABILITIES = Object.freeze([
   "npc-generation",
   "actor-source-generation",
   "actor-creation",
   "embedded-editor",
+  "editor-artwork",
   "editor-session-api",
   "editor-section-reroll",
   "editor-preview-section-controls",

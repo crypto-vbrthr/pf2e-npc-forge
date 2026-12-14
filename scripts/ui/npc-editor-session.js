@@ -478,9 +478,11 @@ export class NpcEditorSession {
     this.#assertActive();
     if (!this.capabilities.reroll || this.isSectionLocked("artwork") || !this.npc) return [];
     const npc = this.npc;
+    await this.artworkContext();
     const state = this.artState;
+    if (!state || this.npc !== npc) return [];
     const options = await listArtwork(npc, sources());
-    if (!state || state !== this.artState || npc !== this.npc) return [];
+    if (state !== this.artState || npc !== this.npc || this.isSectionLocked("artwork")) return [];
     state.options = options;
     return options.map(option => ({ ...option }));
   }
@@ -509,7 +511,12 @@ export class NpcEditorSession {
     if (locked && state?.choice && state.ancestry === ancestry &&
         enabled.some(source => source.id === state.choice.id)) {
       if (state.signature === signature) return state.pending;
-      return { available, choice: state.choice };
+      // Keep the locked pair when another source changes, even after unlocking.
+      state.signature = signature;
+      state.available = available;
+      state.options = null;
+      state.pending = Promise.resolve({ available, choice: state.choice, noMatch: false });
+      return state.pending;
     }
     if (locked) this._lockedSections.delete("artwork");
     if (!npc || !enabled.length) {
@@ -532,7 +539,7 @@ export class NpcEditorSession {
     if (!this.npc) await this.generate();
     const npc = this.npc;
     const { choice } = await this.artworkContext();
-    const actor = await this.adapter.createActor(npc, { ...this.createActorOptions, ...options, ...(choice ? { artwork: choice } : {}) });
+    const actor = await this.adapter.createActor(npc, { ...this.createActorOptions, ...options, ...(choice ? { artwork: { ...choice } } : {}) });
     await this.#call("onActorCreated", { actor, npc: this.value, request: this.getRequest() });
     return actor;
   }
@@ -541,7 +548,7 @@ export class NpcEditorSession {
     this.#assertActive();
     if (!this.npc) await this.generate();
     const { choice } = await this.artworkContext();
-    await this.#call("onCommit", { npc: this.value, request: this.getRequest(), ...(choice ? { artwork: choice } : {}) });
+    await this.#call("onCommit", { npc: this.value, request: this.getRequest(), ...(choice ? { artwork: { ...choice } } : {}) });
     return this.value;
   }
 

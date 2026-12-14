@@ -165,7 +165,7 @@ async function coreIndex() {
 }
 
 async function load(mod) {
-  const paths = Object.values(mod.flags?.galleryDatasheets ?? {}).map(item => item.sheet);
+  const paths = Object.values(mod.flags?.galleryDatasheets ?? {}).map(item => item?.sheet).filter(Boolean);
   if (!paths.length && mod.id === gallery) paths.push("data/datasheet.json");
   const sheets = await Promise.allSettled(paths.map(path => readSheet(mod.id, path)));
   const rows = sheets.flatMap(sheet => sheet.status === "fulfilled" ? sheet.value : []);

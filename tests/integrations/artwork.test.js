@@ -235,3 +235,35 @@ test("troops stay selectable but individual NPC art ranks first", async t => {
   assert.deepEqual((await listArtwork(npc, sources())).map(x => x.label), ["Scout", "Guard (Troop)"]);
   assert.equal((await selectArtwork(npc, sources())).label, "Scout");
 });
+
+test("embedded commit isolates artwork from host edits and keeps schema data clean", async t => {
+  setup(t);
+  let payload;
+  const session = new NpcEditorSession({ engine, initialRequest: request,
+    onCommit: data => { payload = data; } });
+  await session.generate();
+  const options = await session.artworkOptions();
+  assert.ok(session.chooseArtwork(options[1].token));
+  await session.commit();
+  assert.deepEqual(payload.artwork, options[1]);
+  assert.equal(Object.hasOwn(payload.npc, "artwork"), false);
+  payload.artwork.token = "changed";
+  assert.equal((await session.artworkContext()).choice.token, options[1].token);
+  await setSource(gallery, false);
+  await session.commit();
+  assert.equal(Object.hasOwn(payload, "artwork"), false);
+});
+
+test("changing an unrelated source while locked does not discard a manual selection on unlock", async t => {
+  setup(t, [gallery, core]);
+  await setSource(core, false);
+  const session = new NpcEditorSession({ engine, initialRequest: request });
+  await session.generate();
+  const options = await session.artworkOptions();
+  assert.ok(session.chooseArtwork(options[1].token));
+  session.setSectionLocked("artwork");
+  await setSource(core, true);
+  await session.artworkContext();
+  session.setSectionLocked("artwork", false);
+  assert.equal((await session.artworkContext()).choice.token, options[1].token);
+});

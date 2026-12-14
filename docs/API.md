@@ -10,10 +10,25 @@ or listen for `pf2eNpcForgeReady`.
 
 ## Versions
 
-- Public API version: `1.5.0-dev.4`
+- Public API version: `1.5.0`
 - Neutral NPC schema: `13`
 
 Consumers should check `api.capabilities` instead of inferring features from the module version.
+
+## Embedded artwork
+
+Check `api.capabilities.has("editor-artwork")`. The neutral NPC remains at schema 13. The optional `artwork` field of `onCommit` is a detached snapshot of the editor selection. Store the complete object alongside the NPC to preserve scaling and ring metadata. Clear any previous selection if the field is absent. A host that only saves `npc` will lose the artwork.
+
+```js
+const session = api.ui.createEditor({
+  mode: "embedded",
+  onCommit: async ({ npc, artwork }) => {
+    await api.documents.createActor(npc, { artwork });
+  }
+});
+```
+
+For delayed creation, use `api.documents.toActorSourceAsync(npc, { artwork })` and ensure the pack is still available in the target world. Rendering the editor does not modify existing actors. Source settings are shared by the world.
 
 ## Stability labels
 

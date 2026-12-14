@@ -39,6 +39,15 @@ const deKeys = Object.keys(de).sort();
 for (const key of enKeys.filter((key) => !Object.hasOwn(de, key))) failures.push(`Localization missing in de: ${key}`);
 for (const key of deKeys.filter((key) => !Object.hasOwn(en, key))) failures.push(`Localization missing in en: ${key}`);
 
+const placeholders = value => JSON.stringify(String(value).match(/\{[^{}]+\}/g)?.sort() ?? []);
+for (const key of enKeys) {
+  if (placeholders(en[key]) !== placeholders(de[key])) failures.push('Localization placeholders differ: ' + key);
+}
+for (const file of ['lang/de.json', 'lang/en.json', 'templates/npc-editor-core.hbs', 'README.md', 'CHANGELOG.md']) {
+  const text = fs.readFileSync(path.join(root, file), 'utf8');
+  if (/[\uFFFD\u00C3\u00C2]|\u00E2[\u20AC\u02C6]/u.test(text)) failures.push('Check UTF-8 encoding: ' + file);
+}
+
 const moduleJson = JSON.parse(fs.readFileSync(path.join(root, "module.json"), "utf8"));
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
 if (moduleJson.version !== API_VERSION) failures.push(`module.json version ${moduleJson.version} != API_VERSION ${API_VERSION}`);
