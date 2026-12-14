@@ -1,7 +1,54 @@
+import { setSource } from "../integrations/artwork.js";
 import { MODULE_ID } from "../constants.js";
 import { presentNpc } from "./npc-presentation.js";
 
 const TEMPLATE = `modules/${MODULE_ID}/templates/npc-editor-core.hbs`;
+
+export function openArtworkPicker(dialog, options, current) {
+  const grid = dialog.querySelector(".npc-forge-picker-grid");
+  const input = dialog.querySelector("input");
+  const output = dialog.querySelector("output");
+  const doc = dialog.ownerDocument;
+  const cards = options.map(option => {
+    const card = doc.createElement("button");
+    card.type = "button";
+    card.dataset.editorAction = "chooseArt";
+    card.dataset.token = option.token;
+    card.setAttribute("aria-pressed", String(current === option.token));
+    const images = doc.createElement("span");
+    for (const src of [option.portrait, option.token]) {
+      const frame = doc.createElement("span");
+      const image = doc.createElement("img");
+      image.alt = "";
+      image.loading = "lazy";
+      image.src = src;
+      frame.append(image);
+      images.append(frame);
+    }
+    if (option.scaleX) images.lastChild.firstChild.style.transform = "scale(" + option.scaleX + "," + option.scaleY + ")";
+    const name = doc.createElement("strong");
+    name.textContent = option.label;
+    const source = doc.createElement("small");
+    source.textContent = option.title;
+    card.append(images, name, source);
+    return card;
+  });
+  grid.replaceChildren(...cards);
+  input.value = "";
+  input.oninput = () => {
+    const query = input.value.trim().toLocaleLowerCase();
+    let count = 0;
+    for (const card of cards) {
+      card.hidden = !card.textContent.toLocaleLowerCase().includes(query);
+      if (!card.hidden) count++;
+    }
+    output.value = String(count);
+    grid.nextElementSibling.hidden = count > 0;
+    grid.scrollTop = 0;
+  };
+  input.oninput();
+  dialog.showModal();
+}
 
 function definitionOptions(values, selectedId) {
   return values.map((entry) => ({
@@ -36,6 +83,7 @@ function integrationRow(labelKey, status, { details = null } = {}) {
     details
   };
 }
+
 
 async function renderTemplateCompat(path, context) {
   const renderer = globalThis.foundry?.applications?.handlebars?.renderTemplate ?? globalThis.renderTemplate;
@@ -173,9 +221,12 @@ export class NpcEditorCore {
       integrationRow("NPCFORGE.Integrations.ItemForgeName", integrationStatus.itemForge),
       integrationRow("NPCFORGE.Integrations.LootForgeName", integrationStatus.lootForge)
     ];
+    const art = await this.session.artworkContext();
+    if (!this.session) return {};
     const defaultActions = this.actionBar === "default";
     return {
       preview,
+      art,
       view: presentNpc(preview, localize),
       hasPreview: Boolean(preview),
       request,
@@ -191,6 +242,7 @@ export class NpcEditorCore {
       showSectionRerolls: this.session.capabilities.reroll !== false,
       showStatAdjustments: this.session.capabilities.adjustStats !== false,
       locks: Object.fromEntries([
+        "artwork",
         "identity", "appearance", "personality", "background", "relationships",
         "socialContext", "statistics", "attributes", "defenses", "skills", "abilities", "spellcasting", "inventory", "attacks"
       ].map((id) => [id, this.session.isSectionLocked(id)])),
@@ -381,6 +433,10 @@ export class NpcEditorCore {
   }
 
   async _onClick(event) {
+    if (event.target?.matches?.("dialog.npc-forge-art-dialog")) {
+      event.target.close();
+      return;
+    }
     const button = event.target?.closest?.("[data-editor-action]");
     if (!button || !this.mountElement?.contains?.(button) || this._actionPending) return;
     const action = button.dataset.editorAction;
@@ -393,7 +449,35 @@ export class NpcEditorCore {
     }
     this._actionPending = true;
     try {
-      if (action === "generate") {
+      if (action === "browseArt") {
+        const session = this.session;
+        const options = await session.artworkOptions();
+        if (this.session !== session || !this.mountElement?.contains(button)) return;
+        const dialog = this.mountElement.querySelector(".npc-forge-picker");
+        openArtworkPicker(dialog, options, session.artState?.choice?.token);
+      } else if (action === "chooseArt") {
+        const changed = this.session.chooseArtwork(button.dataset.token);
+        button.closest("dialog").close();
+        if (changed) await this.render();
+      } else if (action === "zoomArt") {
+        const thumbnail = button.querySelector("img");
+        const dialog = this.mountElement.querySelector(".npc-forge-art-dialog");
+        const image = dialog.querySelector("img");
+        image.src = thumbnail.currentSrc || thumbnail.src;
+        image.alt = thumbnail.alt;
+        image.style.transform = thumbnail.style.transform;
+        dialog.setAttribute("aria-label", thumbnail.alt);
+        dialog.showModal();
+      } else if (action === "closeArt") {
+        button.closest("dialog").close();
+      } else if (action === "artSource") {
+        await setSource(button.dataset.sourceId, button.checked);
+        await this.render();
+      } else if (action === "rerollArt") {
+        if (!this.session.capabilities.reroll) return;
+        await this.session.artworkContext(true);
+        await this.render();
+      } else if (action === "generate") {
         this.captureUiState();
         await this.session.generate();
       } else if (action === "lockSection") {
@@ -423,6 +507,7 @@ export class NpcEditorCore {
         await this.session.cancel();
       }
     } catch (error) {
+      if (action === "artSource") await this.render();
       await this.session.reportError(action, error);
     } finally {
       this._actionPending = false;

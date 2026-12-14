@@ -8,6 +8,8 @@ import { NpcForgeApi } from "./api/public-api.js";
 import { NpcForgeApp } from "./ui/npc-forge-app.js";
 import { CustomNameLibrary, CUSTOM_NAMES_SETTING, emptyCustomNameLibrary } from "./custom-names/custom-name-library.js";
 
+import { ART_SETTING } from "./integrations/artwork.js";
+
 let api = null;
 let customNames = null;
 
@@ -36,6 +38,9 @@ Hooks.once("init", () => {
   console.log(`PF2E NPC Forge | Initializing ${API_VERSION}`);
   const registry = new ContentRegistry();
   registerCoreContent(registry);
+  game.settings.register(MODULE_ID, ART_SETTING, {
+    scope: "world", config: false, type: Object, default: {}
+  });
   game.settings.register(MODULE_ID, CUSTOM_NAMES_SETTING, {
     name: "NPCFORGE.CustomNames.Title",
     scope: "world", config: false, type: Object,

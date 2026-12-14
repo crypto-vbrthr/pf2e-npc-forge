@@ -3,6 +3,8 @@ import { createEditorRequest } from "./editor-request.js";
 import { NpcEditorCore } from "./npc-editor-core.js";
 import { adjustNpcStat } from "./stat-adjustments.js";
 
+import { listArtwork, selectArtwork, sources } from "../integrations/artwork.js";
+
 const REROLL_ALIASES = Object.freeze({
   equipment: "inventory",
   spells: "spellcasting",
@@ -59,6 +61,7 @@ function resolvedRequestForReroll(request, npc, { rerollIdentity = false } = {})
 // Inventory attacks and the spellbook are materializations of other generated
 // sections. Never leave references to an unrelated random candidate behind.
 const LOCKABLE_SECTIONS = new Set([
+  "artwork",
   "identity", "appearance", "personality", "background", "relationships",
   "socialContext", "statistics", "attributes", "defenses", "skills", "abilities", "spellcasting", "inventory", "attacks"
 ]);
@@ -184,10 +187,11 @@ function requestForLockedGeneration(request, previous, locks) {
   const build = previous.build ?? {};
   const frozenCombat = locks.some((section) =>
     ["statistics", "attributes", "defenses", "skills", "abilities", "spellcasting", "inventory", "attacks"].includes(section));
-  const lockedAncestry = locks.some((section) => ["identity", "appearance", "statistics", "attributes", "defenses", "inventory", "attacks"].includes(section));
+  const lockedAncestry = locks.some((section) => ["artwork", "identity", "appearance", "statistics", "attributes", "defenses", "inventory", "attacks"].includes(section));
   if (lockedAncestry && requestId(request.ancestry) && requestId(request.ancestry) !== previous.identity?.ancestry?.id) {
     throw new Error("The selected ancestry differs from a locked section. Unlock that section before changing ancestry.");
   }
+  if (locks.includes("artwork")) request.ancestry = previous.identity.ancestry.id;
   if (!frozenCombat) return request;
   if (typeof request.level === "number" && request.level !== build.level) {
     throw new Error("Level has changed while rules-dependent sections are locked. Unlock them first.");
@@ -326,6 +330,7 @@ export class NpcEditorSession {
   setNpc(npc, { render = true, notify = false, preserveLocks = false } = {}) {
     this.#assertActive();
     this.npc = npc ? deepClone(npc) : null;
+    if (!preserveLocks || !this.isSectionLocked("artwork")) this.artState = null;
     if (!preserveLocks) this._lockedSections.clear();
     if (notify) void this.#call("onChange", { npc: this.value, request: this.getRequest(), dirty: true, reason: "setNpc" });
     if (render) void this.render();
@@ -394,6 +399,7 @@ export class NpcEditorSession {
     if (validation && !validation.valid) throw new Error(`Generated NPC is invalid after locked sections: ${validation.errors?.join("; ") ?? "validation failed"}`);
     this._generationCount += 1;
     this.npc = next;
+    if (!this.isSectionLocked("artwork")) this.artState = null;
     await this.#call("onChange", { npc: this.value, request: this.getRequest(), dirty: true, reason: "generate" });
     await this.render();
     return this.value;
@@ -442,6 +448,7 @@ export class NpcEditorSession {
     const validation = this.engine.validate?.(next);
     if (validation && !validation.valid) throw new Error(`Rerolled NPC is invalid: ${validation.errors?.join("; ") ?? "validation failed"}`);
     this.npc = deepClone(next);
+    if (canonical === "all" && !this.isSectionLocked("artwork")) this.artState = null;
     await this.#call("onChange", { npc: this.value, request: this.getRequest(), dirty: true, reason: "reroll", section: canonical });
     await this.render();
     return this.value;
@@ -467,11 +474,65 @@ export class NpcEditorSession {
     return this.value;
   }
 
+  async artworkOptions() {
+    this.#assertActive();
+    if (!this.capabilities.reroll || this.isSectionLocked("artwork") || !this.npc) return [];
+    const npc = this.npc;
+    const state = this.artState;
+    const options = await listArtwork(npc, sources());
+    if (!state || state !== this.artState || npc !== this.npc) return [];
+    state.options = options;
+    return options.map(option => ({ ...option }));
+  }
+
+  chooseArtwork(token) {
+    this.#assertActive();
+    const state = this.artState;
+    const choice = state?.options?.find(option => option.token === token);
+    if (!choice || !this.capabilities.reroll || this.isSectionLocked("artwork")) return false;
+    const available = sources();
+    if (!available.some(source => source.enabled && source.id === choice.id) ||
+        state.ancestry !== this.npc?.identity?.ancestry?.id) return false;
+    state.choice = choice;
+    state.pending = Promise.resolve({ available: state.available ?? available, choice, noMatch: false });
+    return true;
+  }
+
+  async artworkContext(reroll = false) {
+    const available = sources();
+    const npc = this.npc;
+    const ancestry = npc?.identity?.ancestry?.id;
+    const state = this.artState;
+    const locked = this.isSectionLocked("artwork");
+    const enabled = available.filter(source => source.enabled);
+    const signature = JSON.stringify([ancestry, enabled.map(source => source.id)]);
+    if (locked && state?.choice && state.ancestry === ancestry &&
+        enabled.some(source => source.id === state.choice.id)) {
+      if (state.signature === signature) return state.pending;
+      return { available, choice: state.choice };
+    }
+    if (locked) this._lockedSections.delete("artwork");
+    if (!npc || !enabled.length) {
+      this.artState = null;
+      return { available };
+    }
+    if (!reroll && state?.signature === signature) return state.pending;
+    const next = { signature, ancestry, available };
+    this.artState = next;
+    next.pending = selectArtwork(npc, available, reroll ? state?.choice : null).then(choice => {
+      next.choice = choice && { ...choice, title: available.find(source => source.id === choice.id)?.title };
+      return { available, choice: next.choice, noMatch: !choice };
+    });
+    return next.pending;
+  }
+
   async createActor(options = {}) {
     this.#assertActive();
     if (!this.capabilities.createActor) throw new Error("Actor creation is disabled for this editor session");
     if (!this.npc) await this.generate();
-    const actor = await this.adapter.createActor(this.npc, { ...this.createActorOptions, ...options });
+    const npc = this.npc;
+    const { choice } = await this.artworkContext();
+    const actor = await this.adapter.createActor(npc, { ...this.createActorOptions, ...options, ...(choice ? { artwork: choice } : {}) });
     await this.#call("onActorCreated", { actor, npc: this.value, request: this.getRequest() });
     return actor;
   }
@@ -479,7 +540,8 @@ export class NpcEditorSession {
   async commit() {
     this.#assertActive();
     if (!this.npc) await this.generate();
-    await this.#call("onCommit", { npc: this.value, request: this.getRequest() });
+    const { choice } = await this.artworkContext();
+    await this.#call("onCommit", { npc: this.value, request: this.getRequest(), ...(choice ? { artwork: choice } : {}) });
     return this.value;
   }
 

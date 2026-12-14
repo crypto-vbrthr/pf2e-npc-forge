@@ -1,3 +1,4 @@
+import { artworkTokenSource } from "../integrations/artwork.js";
 import { renderGeneratedName } from "../engine/names/name-renderer.js";
 import { MODULE_ID, SCHEMA_VERSION } from "../constants.js";
 import { deepClone, slugify } from "../engine/utils.js";
@@ -389,8 +390,12 @@ export class Pf2eDocumentAdapter {
     };
   }
 
-  async toActorSourceAsync(npc, { folder = null } = {}) {
+  async toActorSourceAsync(npc, { folder = null, artwork = null } = {}) {
     const source = this.toActorSource(npc, { folder });
+    if (artwork?.portrait && artwork.token) {
+      source.img = artwork.portrait;
+      source.prototypeToken = artworkTokenSource(artwork, npc.identity.size);
+    }
     const abilityItems = source.items.filter((item) => item.type === "action");
     const inventoryItems = [];
     const weaponFactsById = new Map();

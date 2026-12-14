@@ -210,3 +210,93 @@
 .npc-forge-sheet-list-row > .npc-forge-adjustable, .npc-forge-attack header > .npc-forge-adjustable { flex:0 0 auto; }
 .npc-forge-sheet-list-row > span, .npc-forge-attack header > strong:first-child { min-width:0; overflow-wrap:anywhere; }
 .npc-forge-stat-tile { min-width:0; }
+
+.npc-forge-shell .npc-forge-art,
+.npc-forge-shell .npc-forge-art-source {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-block: 0.4rem;
+  overflow-wrap: anywhere;
+}
+.npc-forge-shell button.npc-forge-art-thumb {
+  flex: 0 0 5rem;
+  width: 5rem;
+  height: 5rem;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.npc-forge-shell .npc-forge-art-thumb img {
+  width: 5rem;
+  height: 5rem;
+  object-fit: contain;
+  border: none;
+}
+.npc-forge-shell .npc-forge-art-source input {
+  flex: 0 0 auto;
+}
+
+dialog.npc-forge-art-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  border: none;
+  border-radius: 0.6rem;
+  background: #19181d;
+  max-width: 94vw;
+  max-height: 92dvh;
+  overflow: hidden;
+}
+dialog.npc-forge-art-dialog::backdrop {
+  background: rgb(0 0 0 / 72%);
+}
+dialog.npc-forge-art-dialog img {
+  display: block;
+  width: min(90vw, 56rem);
+  height: min(88dvh, 56rem);
+  object-fit: contain;
+  border: none;
+}
+dialog.npc-forge-art-dialog button {
+  z-index: 1;
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  color: white;
+  background: rgb(0 0 0 / 80%);
+  cursor: pointer;
+}
+
+.npc-forge-art-caption { display:grid; gap:.3rem; min-width:0; overflow-wrap:anywhere; }
+.npc-forge-art-caption button { height:auto; white-space:normal; }
+dialog.npc-forge-picker {
+  position:fixed; inset:0; margin:auto; width:min(54rem,94vw); max-height:88dvh;
+  background:#201f24; color:#f6f1e8; border:1px solid #857457; border-radius:.65rem;
+  padding:1rem; box-shadow:0 12px 50px #0008;
+}
+dialog.npc-forge-picker::backdrop { background:#000a; }
+dialog.npc-forge-picker header { display:flex; align-items:center; justify-content:space-between; margin-bottom:.75rem; }
+dialog.npc-forge-picker header button { width:2rem; flex:none; color:inherit; }
+dialog.npc-forge-picker input { width:100%; background:#fff; color:#211f23; padding:.45rem; }
+dialog.npc-forge-picker .npc-forge-picker-grid {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(min(14rem,100%),1fr));
+  gap:.65rem; max-height:60dvh; overflow:auto; padding:.2rem;
+}
+.npc-forge-picker-grid button:not([hidden]) {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:.3rem; padding:.55rem; height:auto;
+  color:inherit; background:#302f35; border:2px solid transparent; white-space:normal;
+  line-height:1.3; overflow-wrap:anywhere; text-align:left; border-radius:.45rem;
+}
+.npc-forge-picker-grid button[hidden],dialog.npc-forge-picker p[hidden] { display:none; }
+.npc-forge-picker-grid button[aria-pressed="true"] { border-color:#edc37c; background:#493e32; }
+.npc-forge-picker-grid button:is(:hover,:focus-visible) { outline:2px solid #f6e2bd; }
+.npc-forge-picker-grid button > span { display:grid; grid-template-columns:1fr 1fr; gap:.35rem; }
+.npc-forge-picker-grid span span { display:block; aspect-ratio:1; overflow:hidden; min-width:0; }
+.npc-forge-picker-grid img { width:100%; height:100%; object-fit:contain; border:none; }
+.npc-forge-picker-grid small { color:#d5c9b8; }

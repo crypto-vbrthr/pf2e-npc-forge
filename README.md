@@ -1,10 +1,12 @@
 # PF2E NPC Forge
 
-**Version 1.4.2 – Skills & Strike Adjustment Controls Visibility Fix**
+**Version 1.5.0-dev.4 â€“ Portrait & Token**
 
 PF2E NPC Forge generates roleplaying-ready Pathfinder 2e NPCs from a neutral, deterministic model and can materialize them as Foundry PF2e NPC Actors. It is designed as a platform for other Forge modules rather than a single monolithic generator.
 
-**1.4.2 hotfix:** Manual `−`/`+` adjustments are now visible for each Skill (including Lore) and each Strike attack bonus. The existing attribute, defense, and saving throw controls continue to work as before. The fix corrects the Handlebars template scope in repeated rows and does not change the NPC model or other editor interactions.
+GMs can select world art sources in the preview. Active Character Gallery and NPC Core modules default to enabled. Other modules declaring compatible gallery datasheets are opt-in. The editor matches ancestry, ranks tags, and lets you reroll or lock a portrait/token pair. Choose artwork opens a gallery sorted by relevance. Search by label or source, then click a pair to apply it. Escape cancels. Lock the artwork to keep it through regeneration. Automatic choices favor individual NPCs and vary among close matches. Age and gender influence ranking only when supplied in metadata. Source counts show indexed candidates. Switching a source off and on reloads it. The editor reads nested gallery art, applies texture scales and enables dynamic rings for valid local subjects. Actor size remains under PF2e control. Embedded hosts can forward the onCommit artwork field to documents.createActor(npc, { artwork }). Premium packs are required locally for live verification.
+
+**1.4.2 hotfix:** Manual `âˆ’`/`+` adjustments are now visible for each Skill (including Lore) and each Strike attack bonus. The existing attribute, defense, and saving throw controls continue to work as before. The fix corrects the Handlebars template scope in repeated rows and does not change the NPC model or other editor interactions.
 
 
 ## Part of the Forge Suite
@@ -51,11 +53,11 @@ Suggestions and feature requests are equally welcome. Even small ideas can lead 
 
 ## Manual statistic adjustments (1.4.0)
 
-The NPC preview provides compact **−/+ controls** directly alongside ability modifiers, AC, HP, Perception, Fortitude/Reflex/Will, Speed, individual skills (including Lore), and the hit bonus of every NPC Strike. One click changes only the selected value: one point per click, or **5 feet for Speed**. AC and HP cannot drop below 1; Speed cannot drop below 0. Each control has a localized accessible button label.
+The NPC preview provides compact **âˆ’/+ controls** directly alongside ability modifiers, AC, HP, Perception, Fortitude/Reflex/Will, Speed, individual skills (including Lore), and the hit bonus of every NPC Strike. One click changes only the selected value: one point per click, or **5 feet for Speed**. AC and HP cannot drop below 1; Speed cannot drop below 0. Each control has a localized accessible button label.
 
 The +/- controls are rendered directly in the preview template and immediately update the displayed values. They are **real edits to the neutral NPC model**, not temporary presentation overrides. The resulting Foundry NPC Actor therefore receives the customized values. Altering STR does **not** automatically modify a skill or Strike bonus: PF2e NPC creature-building statistics are independently benchmarked, unlike PC attribute-derived math. Weapon items, damage formulas, and the linkage between equipment and Strikes are not changed when adjusting an attack bonus.
 
-Manual edits remain intact when unrelated sections are rerolled. During **Generate**, an **unlocked** section is regenerated (so its manual changes are replaced); lock **Statistics**, **Skills**, or **Equipment/Attacks** to keep those edited values across subsequent full generations. A closed lock does not stop you from deliberately changing an individual number using +/−. The controls use an in-place update to preserve scroll positions and keyboard focus.
+Manual edits remain intact when unrelated sections are rerolled. During **Generate**, an **unlocked** section is regenerated (so its manual changes are replaced); lock **Statistics**, **Skills**, or **Equipment/Attacks** to keep those edited values across subsequent full generations. A closed lock does not stop you from deliberately changing an individual number using +/âˆ’. The controls use an in-place update to preserve scroll positions and keyboard focus.
 
 For hosts using the embedded editor, `session.adjustStat(kind, key, delta)` is public. Set `capabilities: { adjustStats: false }` to hide and disable these controls. Changes invoke `onChange` with `reason: "adjustStat"`. `delta` counts clicks: for example `adjustStat("defense", "speed", 1)` adds 5 feet. Pure `api.engine.generate()` is unaffected.
 
@@ -71,13 +73,13 @@ Locks are **editor-session state**: they persist across renders and repeated gen
 
 ```text
 Generation Request
-      ↓
+      â†“
 Neutral NPC Engine
-      ↓
+      â†“
 Neutral NPC Model (schema 13)
-      ↓
+      â†“
 PF2e Document Adapter
-      ↓
+      â†“
 Foundry NPC Actor + embedded Items
 ```
 
@@ -196,7 +198,7 @@ const npc = api.engine.generate({
 const actor = await api.documents.createActor(npc);
 ```
 
-Public API version: **1.4.2**  
+Public API version: **1.5.0-dev.4**  
 Neutral model schema: **13**
 
 See `docs/API.md` and `docs/EMBEDDED_EDITOR.md`.
